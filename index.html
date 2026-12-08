@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#075b3b">
+<title>MCAN | MLDS 2026 Transportation Tracker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--green:#075b3b;--green2:#0c754c;--gold:#e2b84b;--ink:#17231d;--muted:#66736b;--bg:#f3f6f4;--line:#dce5df}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial}
+header{background:var(--green);color:#fff;padding:20px max(18px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}.seal{width:48px;height:48px;border:2px solid var(--gold);border-radius:50%;display:grid;place-items:center;font-weight:900;color:#fff}
+.brand strong{display:block;font-size:18px;letter-spacing:.04em}.brand span{font-size:12px;opacity:.9}
+nav a{color:#fff;text-decoration:none;margin-left:16px;font-weight:650}
+main{max-width:1120px;margin:26px auto;padding:0 16px}.hero{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;margin-bottom:18px}
+h1{margin:0 0 6px;font-size:clamp(24px,4vw,34px);color:var(--green)}h2{margin:0 0 14px;font-size:21px}
+.sub{color:var(--muted);margin:0}.notice{background:#fff8e7;border:1px solid #f0d998;border-radius:12px;padding:12px 14px;color:#5d4916;margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0}
+label{display:block;font-weight:650;margin:12px 0 5px}input,select{width:100%;padding:12px;border:1px solid #cbd8cf;border-radius:9px;font:inherit;background:#fff}
+button{border:0;border-radius:10px;padding:12px 17px;background:var(--green);color:white;font-weight:700;font:inherit;cursor:pointer}
+button.secondary{background:#e8f1eb;color:var(--green)}button.danger{background:#9b2c2c}button:disabled{opacity:.55;cursor:not-allowed}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.small{font-size:12px;color:var(--muted)}.hidden{display:none!important}
+.status{display:inline-block;border-radius:999px;padding:4px 9px;background:#e8f1eb;color:var(--green);font-size:12px;font-weight:750}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}.stat{background:#fff;border:1px solid var(--line);padding:15px;border-radius:13px}.stat b{display:block;font-size:27px;color:var(--green)}
+#map{height:430px;border-radius:14px;border:1px solid var(--line);z-index:1}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:700px}th,td{text-align:left;padding:11px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:700}
+.error{color:#a32626;font-size:13px;margin-top:10px}.success{color:var(--green);font-size:13px;margin-top:10px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:28px 12px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}header{align-items:flex-start}nav a{margin:0 12px 0 0}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="seal">MCAN</div><div><strong>MLDS 2026</strong><span>OFFICIAL TRANSPORTATION TRACKER</span></div></div><nav><a href="#participant">Participant portal</a><a href="?admin=1">Chairman dashboard</a></nav></header>
+<main>
+<section class="hero"><h1>Safe Journey to Kano</h1><p class="sub">Muslim Corps Members Association of Nigeria · Muslim Leadership and Development Summit 2026</p><div class="notice"><b>Privacy notice:</b> Live location is shared only after the participant gives permission. Location is visible to the authorised transportation chairman. Keep this page open while travelling for continuous updates.</div></section>
+
+<section id="participant" class="grid">
+<div class="card"><h2>Participant registration</h2>
+<form id="registerForm">
+<label for="fullName">Full name</label><input id="fullName" required maxlength="100" autocomplete="name">
+<label for="phone">Phone number</label><input id="phone" required type="tel" maxlength="25" autocomplete="tel">
+<label for="state">State of departure</label><input id="state" required maxlength="60" placeholder="e.g. Plateau">
+<label for="departure">Departure town / location</label><input id="departure" required maxlength="100" placeholder="e.g. Jos">
+<label for="transport">Means of transport</label><select id="transport"><option>Bus</option><option>Private car</option><option>Taxi</option><option>Other</option></select>
+<div class="actions"><button id="registerBtn" type="submit">Register for tracking</button></div><p id="registerMessage" aria-live="polite"></p>
+</form></div>
+<div class="card"><h2>Your journey status</h2><p class="sub">Register first. Then start location sharing when you are ready to travel.</p>
+<div id="participantControls" class="hidden"><p><span class="status" id="myStatus">Registered</span></p><p id="myDetails" class="small"></p>
+<div class="actions"><button id="startTracking">Start live location</button><button id="stopTracking" class="secondary" disabled>Pause sharing</button><button id="arrived" class="secondary">I have arrived in Kano</button></div>
+<p id="trackingMessage" aria-live="polite"></p><p class="small">Your phone may ask for location permission. Choose “Allow”. Keep this browser tab open. Sharing can be paused at any time.</p></div>
+<div id="notRegistered" class="notice">Your registration details and tracking controls will appear here after registration.</div>
+</div></section>
+
+<section id="admin" class="hidden">
+<div class="hero"><h1>Chairman's dashboard</h1><p class="sub">Private participant movement overview · Kano destination</p></div>
+<div id="loginCard" class="card" style="max-width:480px;margin-bottom:18px"><h2>Chairman sign in</h2><form id="loginForm"><label>Email</label><input id="adminEmail" type="email" required autocomplete="username"><label>Password</label><input id="adminPassword" type="password" required autocomplete="current-password"><div class="actions"><button>Sign in</button></div><p id="loginMessage" class="error"></p></form></div>
+<div id="dashboard" class="hidden">
+<div class="actions" style="justify-content:space-between;margin:0 0 14px"><span class="status">Chairman access</span><button id="logout" class="secondary">Sign out</button></div>
+<div class="stats"><div class="stat"><span class="small">Registered</span><b id="total">0</b></div><div class="stat"><span class="small">On the road</span><b id="road">0</b></div><div class="stat"><span class="small">Arrived</span><b id="arrivedCount">0</b></div><div class="stat"><span class="small">Sharing GPS</span><b id="sharing">0</b></div></div>
+<div class="card" style="margin-bottom:16px"><h2>Participant live map</h2><div id="map"></div><p class="small">Map markers show the latest location received from participants who have enabled GPS sharing. Location updates depend on phone signal, battery settings and browser permissions.</p></div>
+<div class="card"><h2>Participant register</h2><div class="tablewrap"><table><thead><tr><th>Name</th><th>Phone</th><th>Departure</th><th>Transport</th><th>Status</th><th>Last update</th></tr></thead><tbody id="participantRows"><tr><td colspan="6">Sign in to load participants.</td></tr></tbody></table></div></div>
+</div></section>
+</main>
+<footer>MCAN · MLDS 2026 Transportation Committee · Kano, Nigeria</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
+
+/* Add your Firebase web-app configuration here before publishing. */
+const firebaseConfig = {
+  apiKey: "AIzaSyB9OitDw-v1pTBTLyrPrM-1Y_u4a47G5YQ",
+  authDomain: "mcan-mlds-2026.firebaseapp.com",
+  projectId: "mcan-mlds-2026",
+  storageBucket: "mcan-mlds-2026.firebasestorage.app",
+  messagingSenderId: "862030353495",
+  appId: "1:862030353495:web:2e9c2767adb0fa3345ff12",
+  measurementId: "G-EZTC8GM3H0"
+};
+const configured = !Object.values(firebaseConfig).some(v => v.includes("PASTE_"));
+const $ = id => document.getElementById(id);
+const adminMode = new URLSearchParams(location.search).get("admin") === "1";
+if(adminMode){$("participant").classList.add("hidden");$("admin").classList.remove("hidden")}
+if(!configured){
+  $("registerMessage").textContent="Website setup is not complete yet. The administrator must connect Firebase using the setup guide.";
+  $("registerMessage").className="error";
+  $("loginMessage").textContent="Firebase setup is required before sign-in is available.";
+  $("registerBtn").disabled=true;
+  document.querySelector("#loginForm button").disabled=true;
+} else {
+ const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+ let participantId=null, watchId=null, map=null, markers={};
+ const participantRef=()=>doc(db,"participants",participantId);
+ const msg=(id,text,cls="")=>{ $(id).textContent=text; $(id).className=cls; };
+
+ async function restoreParticipant(user){
+   if(user.isAnonymous){
+     participantId=user.uid;
+     const snap=await getDoc(participantRef());
+     if(snap.exists()) showParticipant(snap.data());
+   }
+ }
+ function showParticipant(data){
+   $("notRegistered").classList.add("hidden");$("participantControls").classList.remove("hidden");
+   $("myDetails").textContent=`${data.name} · ${data.departure}, ${data.state} → Kano`;
+   $("myStatus").textContent=data.status||"Registered";
+ }
+ onAuthStateChanged(auth, user=>{ if(user?.isAnonymous) restoreParticipant(user).catch(()=>{}); });
+
+ $("registerForm").addEventListener("submit",async e=>{
+  e.preventDefault();$("registerBtn").disabled=true;
+  try{
+   if(!auth.currentUser || !auth.currentUser.isAnonymous) await signInAnonymously(auth);
+   participantId=auth.currentUser.uid;
+   const data={name:$("fullName").value.trim(),phone:$("phone").value.trim(),state:$("state").value.trim(),departure:$("departure").value.trim(),transport:$("transport").value,status:"Registered",sharing:false,destination:"Kano",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+   await setDoc(participantRef(),data);
+   showParticipant(data);msg("registerMessage","Registration successful. You can now start sharing your location.","success");
+  }catch(err){msg("registerMessage",err.message,"error")}
+  finally{$("registerBtn").disabled=false}
+ });
+ $("startTracking").onclick=async()=>{
+  if(!participantId)return;
+  if(!navigator.geolocation){msg("trackingMessage","This browser does not support GPS location.","error");return}
+  if(!window.isSecureContext){msg("trackingMessage","GPS requires a secure HTTPS website. Open the published HTTPS link.","error");return}
+  try{
+   await setDoc(participantRef(),{sharing:true,status:"On the road",updatedAt:serverTimestamp()},{merge:true});
+   watchId=navigator.geolocation.watchPosition(async pos=>{
+    try{await setDoc(participantRef(),{lat:pos.coords.latitude,lng:pos.coords.longitude,accuracy:Math.round(pos.coords.accuracy),sharing:true,status:"On the road",updatedAt:serverTimestamp()},{merge:true});msg("trackingMessage","Live location is being shared with the authorised chairman.","success");}
+    catch(err){msg("trackingMessage","Could not send location: "+err.message,"error")}
+   },err=>msg("trackingMessage","Location error: "+err.message,"error"),{enableHighAccuracy:true,maximumAge:10000,timeout:20000});
+   $("startTracking").disabled=true;$("stopTracking").disabled=false;
+  }catch(err){msg("trackingMessage",err.message,"error")}
+ };
+ $("stopTracking").onclick=async()=>{
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;
+  await setDoc(participantRef(),{sharing:false,updatedAt:serverTimestamp()},{merge:true});
+  $("startTracking").disabled=false;$("stopTracking").disabled=true;msg("trackingMessage","Location sharing paused.");
+ };
+ $("arrived").onclick=async()=>{
+  if(!participantId)return;
+  if(watchId!==null)navigator.geolocation.clearWatch(watchId);watchId=null;
+  await setDoc(participantRef(),{sharing:false,status:"Arrived in Kano",arrivedAt:serverTimestamp(),updatedAt:serverTimestamp()},{merge:true});
+  $("startTracking").disabled=false;$("stopTracking").disabled=true;$("myStatus").textContent="Arrived in Kano";msg("trackingMessage","Arrival recorded. Welcome to Kano!","success");
+ };
+ $("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();msg("loginMessage","");
+  try{await signInWithEmailAndPassword(auth,$("adminEmail").value.trim(),$("adminPassword").value); }
+  catch(err){msg("loginMessage","Sign-in failed. Check your email and password, then try again.","error")}
+ });
+ onAuthStateChanged(auth,user=>{
+  if(!adminMode)return;
+  const isAdmin=user && !user.isAnonymous;
+  $("loginCard").classList.toggle("hidden",!!isAdmin);$("dashboard").classList.toggle("hidden",!isAdmin);
+  if(isAdmin) startDashboard();
+ });
+ $("logout").onclick=()=>signOut(auth);
+ let unsubscribe=null;
+ function startDashboard(){
+  if(unsubscribe)unsubscribe();
+  if(!map){map=L.map("map").setView([11.99,8.52],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(map);setTimeout(()=>map.invalidateSize(),250)}
+  unsubscribe=onSnapshot(collection(db,"participants"),snap=>{
+   let all=[];snap.forEach(d=>all.push({id:d.id,...d.data()}));
+   $("total").textContent=all.length;$("road").textContent=all.filter(x=>x.status==="On the road").length;
+   $("arrivedCount").textContent=all.filter(x=>x.status==="Arrived in Kano").length;$("sharing").textContent=all.filter(x=>x.sharing&&Number.isFinite(x.lat)&&Number.isFinite(x.lng)).length;
+   $("participantRows").innerHTML="";
+   Object.values(markers).forEach(m=>map.removeLayer(m));markers={};
+   all.forEach(p=>{
+    const tr=document.createElement("tr");
+    [p.name||"",p.phone||"",`${p.departure||""}, ${p.state||""}`,p.transport||"",p.status||"Registered",p.updatedAt?.toDate?p.updatedAt.toDate().toLocaleString():"—"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td)});
+    $("participantRows").appendChild(tr);
+    if(p.sharing&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)){
+     const marker=L.marker([p.lat,p.lng]).addTo(map).bindPopup(`<b>${escapeHtml(p.name||"Participant")}</b><br>${escapeHtml(p.departure||"")} → Kano<br>${escapeHtml(p.status||"")}`);
+     markers[p.id]=marker;
+    }
+   });
+   if(Object.keys(markers).length){const group=L.featureGroup(Object.values(markers));map.fitBounds(group.getBounds().pad(.18),{maxZoom:10})}
+  },err=>alert("Could not load participant data: "+err.message));
+ }
+ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+}
+</script>
+</body></html>
